@@ -1,5 +1,4 @@
 from __future__ import print_function, division
-from .DWT_IDWT_layer import DWT_2D
 
 import torch
 import torch.nn as nn
@@ -672,11 +671,11 @@ class TPAP(nn.Module):
         super(TPAP, self).__init__()
 
         self.conv = nn.Conv2d(2, 1, kernel_size=1, stride=1, padding=0)
-        self.wave_pool = DWT_2D(wavename='haar')
         self.sigmoid = nn.Sigmoid()
         self.distortionmode = distortionmode
         self.upsample = nn.Upsample(scale_factor=2)
         self.down = nn.AvgPool2d(kernel_size=3, stride=2, padding=1)
+        self.avg_pool = nn.AvgPool2d(2)
         self.downavg = nn.Conv2d(1, 1, kernel_size=3, stride=2, padding=1)
         self.downmax = nn.Conv2d(1, 1, kernel_size=3, stride=2, padding=1)
 
@@ -708,9 +707,8 @@ class TPAP(nn.Module):
         # return grad_output
 
     def forward(self, x):
-
-        wav_out = self.wave_pool(x)
-        wav_out = torch.mean(wav_out[0], dim=1, keepdim=True)
+        wav_out = self.avg_pool(x)
+        wav_out = torch.mean(wav_out, dim=1, keepdim=True)
         max_out, _ = torch.max(x, dim=1, keepdim=True)
         max_out = self.downmax(max_out)
         out = torch.cat([max_out, wav_out], dim=1)
@@ -733,7 +731,7 @@ if __name__ == "__main__":
     params = {'in_chns': 3,
               'class_num': 2,
               'feature_chns': [16, 32, 64, 128],
-              'fr_feature_chns': 16,
+              'fr_feature_chns': 8,
               'bilinear': True,
               '_deep_supervision': True,
               'do_ds': True,
@@ -743,7 +741,7 @@ if __name__ == "__main__":
     #     Net = Net.double()
     Net = Net.cuda()
 
-    x = np.random.rand(2, 3, 40, 40, 40)
+    x = np.random.rand(2, 3, 40, 40)
     xt = torch.from_numpy(x).float()
     xt = torch.tensor(xt).cuda()
 
